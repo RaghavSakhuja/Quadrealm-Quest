@@ -107,9 +107,9 @@ On your turn, take these phases in order. You may play event cards at any point 
 
 ### 6.1 Layout
 
-The board is one clockwise loop of **80 spaces**:
+The board is one clockwise loop of **84 spaces**:
 
-- 4 **corridors** of 3 spaces each, with no realm. The first space of the first corridor is **Embark**.
+- 4 **corridors** of 4 spaces each, with no realm. The first space of the first corridor is **Embark**. The last space of each corridor is the white space marked with the `+1` and `−1` arrows: it is a blank space, and it is where you choose a lane.
 - 4 **realms**, in clockwise order from Embark: **Mountain, Forest, Volcano, Hot Spring**.
 - Each realm has **3 lanes**: an outer and an inner lane of 6 spaces each, and a middle lane of 5 spaces.
 
@@ -420,3 +420,9 @@ Each question lists the answer this draft currently uses.
 | Q28 | A type card only has an effect while your active character is that type. |
 | Q29 | Molten Power converts healing from your Mage's attacks into damage to the opponent you choose. Relentless Assault's free skill does not trigger another one. |
 | Q30 | "Next Event Card Effect Doubled" doubles only the next event card you play while on that space. |
+| Q31 | A doubled card with a lasting effect counts twice. For example, Titanic Slam deals 4, Armour of Thorns hits back for 2, and Magic Barrier blocks two attacks. A doubled swap card can't swap you back with the same opponent. |
+| Q32 | Soul Battery keeps leftover healing between heals: two heals of 1 HP give 1 energy. |
+| Q33 | Teleportation Spell replaces your movement, so the space you land on activates. You can teleport in any direction, including backwards or into another lane. |
+| Q34 | Each corridor has 4 spaces. The white space with the `+1` and `−1` arrows is a corridor space, and the lane is chosen when you move off it. |
+| Q35 | Restless Charge's restriction lasts until the start of your next turn, even if you don't attack. |
+| Q36 | Distraction: the opponent chooses which card to discard. |

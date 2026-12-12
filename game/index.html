@@ -45,6 +45,8 @@
       <button id="zoomFit" class="ghost" title="Fit board to view">Fit</button>
     </span>
     <label class="debug-toggle" title="Show free energy, draw and damage controls"><input type="checkbox" id="debugToggle" /> Debug</label>
+    <button id="undoBtn" class="ghost" disabled>↶ Undo</button>
+    <button id="logBtn" class="ghost" title="Download the full game log and state">Log ⬇</button>
     <button id="newGameBtn" class="ghost">New Game</button>
     <button id="endTurnBtn" class="primary">End Turn ▶</button>
   </div>
@@ -67,6 +69,16 @@
     <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end;">
       <button id="cardPlay" class="primary">Play</button>
       <button id="cardClose" class="ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="choiceModal" class="modal-bg hidden">
+  <div class="modal">
+    <h3 id="choiceTitle" style="white-space:pre-line"></h3>
+    <div id="choiceList" class="choice-list"></div>
+    <div style="margin-top:12px; display:flex; justify-content:flex-end;">
+      <button id="choiceCancel" class="ghost">Cancel</button>
     </div>
   </div>
 </div>
