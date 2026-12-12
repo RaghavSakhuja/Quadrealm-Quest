@@ -91,7 +91,7 @@ const CARDS = [
   { name:"Falling Rocks", type:"event", text:"Choose an opponent within 2 spaces. They cannot move on their next turn.", apply:a=>a.stopMove(2) },
   { name:"Stolen Tactics", type:"event", text:"Copy the effect of the last event card played.", apply:a=>a.copyLastEvent() },
   { name:"Distraction", type:"event", text:"Choose an opponent. They discard 1 card.", apply:a=>a.forceDiscard() },
-  { name:"Time Warp", type:"event", text:"Move forward 1 space, then roll the die. On 4–6, move 1 more space.", apply:a=>{ a.moveExtra(1); if(a.roll()>=4) a.moveExtra(1); } },
+  { name:"Time Warp", type:"event", text:"Move forward 1 space, then roll the die. On 4–6, move 1 more space.", apply:a=>{ a.moveExtra(1); if(a.roll()>=4) a.moveExtra(1); else a.log("  → no extra move."); } },
   { name:"Slowed by Fear", type:"event", text:"Move an opponent back 2 spaces if their HP is lower than yours.", apply:a=>a.pushBack(2) },
   { name:"Momentum Breaker", type:"event", text:"If an opponent moves more than 3 spaces on their next turn, they lose 1 HP.", apply:a=>a.markMomentum() },
   { name:"Blink Step", type:"event", text:"Swap spaces with an opponent less than 4 spaces away.", apply:a=>a.swapWithin(3) },
@@ -148,7 +148,7 @@ function shuffle(a) {
   for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
   return a;
 }
-function say(S, msg){ S.log.unshift(msg); if(S.log.length>40) S.log.pop(); }
+function say(S, msg){ S.log.unshift(msg); if(S.log.length>40) S.log.pop(); (S.history ||= []).push(msg); }
 function drawCards(S, p, n){
   for(let k=0;k<n;k++){
     if(p.hand.length>=6){ say(S, `${p.name} hand full (6).`); return; }
@@ -170,20 +170,36 @@ function activeType(p){ return typeOf(activeChar(p).id); }
 function distinctTypes(p){ return new Set(p.chars.map(c=>typeOf(c.id))).size; }
 
 /* ---- Realm modifiers: they read the active character's type and the realm of the piece ---- */
+// The rulebook's realm table, for display; each effect is applied where it happens.
+const REALM_EFFECTS = [
+  { realm:"Mountain",   type:"Long Range",  name:"Eagle's View",          text:"Your area attacks deal +1 damage." },
+  { realm:"Mountain",   type:"Brute",       name:"Relentless Assault",    text:"Whenever you attack, you also make one free skill attack." },
+  { realm:"Forest",     type:"Long Range",  name:"Natural Cover",         text:"You take 2 less damage from attacks." },
+  { realm:"Forest",     type:"Close Range", name:"Forager's Resilience",  text:"Heal 2 HP at the start of your turn." },
+  { realm:"Volcano",    type:"Mage",        name:"Molten Power",          text:"Healing from your attacks becomes damage, 2 healing to 3 damage." },
+  { realm:"Volcano",    type:"Close Range", name:"Heated Edge",           text:"Your attacks deal +2 damage." },
+  { realm:"Hot Spring", type:"Mage",        name:"Rejuvenating Waters",   text:"Every heal you receive gives +1 HP." },
+  { realm:"Hot Spring", type:"Brute",       name:"Unyielding Fury",       text:"You take no self-damage." },
+];
+function realmEffects(p){ return REALM_EFFECTS.filter(e=>e.realm===realmOf(p.pos) && e.type===activeType(p)); }
+// Damage the attacker adds to every hit, whoever the target is: [source, amount] pairs.
+function attackerBonuses(p, kind, isArea){
+  const aType = activeType(p), aRealm = realmOf(p.pos), out = [];
+  if(aType==="Close Range" && aRealm==="Volcano") out.push(["Heated Edge", 2]);
+  if(isArea && aType==="Long Range" && aRealm==="Mountain") out.push(["Eagle's View", 1]);
+  if(kind==="basic" && p.supports.includes("The Titan's Gauntlet")) out.push(["The Titan's Gauntlet", 1]);
+  const space = spaceDamageBonus(p.pos, kind); if(space) out.push(["Board space", space]);
+  if(p.nextAttackBonus) out.push(["Next attack bonus", p.nextAttackBonus]);
+  if(isArea && stacks(p, "Explosive Arrows")) out.push(["Explosive Arrows", stacks(p, "Explosive Arrows")]);
+  return out;
+}
 // Damage order: base, attacker's realm, defender's realm, supports, board space, events. Floor at 0 only at the end.
 function combatDamage({ base, attacker, defender, kind, isArea }){
-  let dmg = base;
-  const aType = activeType(attacker), aRealm = realmOf(attacker.pos);
-  if(aType==="Close Range" && aRealm==="Volcano") dmg += 2;                              // Heated Edge
-  if(isArea && aType==="Long Range" && aRealm==="Mountain") dmg += 1;                    // Eagle's View
+  let dmg = base + attackerBonuses(attacker, kind, isArea).reduce((s,[,n])=>s+n, 0);
   if(activeType(defender)==="Long Range" && realmOf(defender.pos)==="Forest") dmg -= 2;  // Natural Cover
-  if(kind==="basic" && attacker.supports.includes("The Titan's Gauntlet")) dmg += 1;
   if(defender.supports.includes("Stone Fortress") && defender.chars.filter(c=>typeOf(c.id)==="Brute").length>=2) dmg -= 1;
-  dmg += spaceDamageBonus(attacker.pos, kind);
-  dmg += attacker.nextAttackBonus;
-  if(effectActive(attacker, "Longshot Gambit") && distance(attacker.pos, defender.pos)>=6) dmg += 1;
-  if(isArea && effectActive(attacker, "Explosive Arrows")) dmg += 1;
-  if(effectActive(defender, "Unyielding Strength")) dmg -= 2;
+  if(distance(attacker.pos, defender.pos)>=6) dmg += stacks(attacker, "Longshot Gambit");
+  dmg -= 2*stacks(defender, "Unyielding Strength");
   dmg = Math.max(0, dmg);
   return effectActive(defender, "Magic Barrier") ? Math.floor(dmg/2) : dmg;
 }
@@ -196,17 +212,17 @@ function isOut(p){ return p.hp<=0; }
 function loseHp(p, n){ p.hp = Math.max(0, p.hp - n); }
 function selfDamage(p, n){
   if(activeType(p)==="Brute" && realmOf(p.pos)==="Hot Spring") return 0;                 // Unyielding Fury
-  const stance = p.effects.find(e=>e.card==="Colossus Stance");
-  if(stance && effectActive(p, "Colossus Stance")){ const cut = Math.min(stance.left, n); stance.left -= cut; n -= cut; }
+  if(effectActive(p, "Colossus Stance")) p.effects.filter(e=>e.card==="Colossus Stance").forEach(s=>{ const cut = Math.min(s.left, n); s.left -= cut; n -= cut; });
   loseHp(p, n); return n;
 }
-// S is optional: only needed to log Soul Battery.
+// S is optional: only needed to log Soul Battery. Returns null when Soul Battery took the healing.
 function heal(p, n, S){
   if(activeType(p)==="Mage" && realmOf(p.pos)==="Hot Spring") n += 1;                    // Rejuvenating Waters
-  if(p.supports.includes("Soul Battery")){
-    const e = Math.floor(n/2); p.energy += e;
+  if(p.supports.includes("Soul Battery")){   // 2 healing per energy, keeping the remainder across heals
+    p.batteryHeal = (p.batteryHeal||0) + n;
+    const e = Math.floor(p.batteryHeal/2); p.batteryHeal -= 2*e; p.energy += e;
     if(S) say(S, `  → Soul Battery: ${p.name} gains ${e} energy instead of healing ${n}.`);
-    return 0;
+    return null;
   }
   const healed = Math.max(0, Math.min(n, p.maxHp - p.hp));
   p.hp += healed; return healed;
@@ -216,7 +232,8 @@ function heal(p, n, S){
    Corridor k leads into REALMS[k]; each realm splits into lanes [outer, middle, inner]. */
 function spaceXY(c, r){ return { x:250 + 181.2*c, y:244 + 181.6*r }; }
 const line = (c, r, dc, dr, n)=> Array.from({length:n}, (_,i)=> `${c+dc*i},${r+dr*i}`);
-const CORRIDORS = [ ["6,0","7,0","8,0"], ["15,6","15,7","15,8"], ["9,15","8,15","7,15"], ["0,9","0,8","0,7"] ];
+// Each corridor's last space is the white box with the +1/−1 arrows, where you choose a lane.
+const CORRIDORS = [ ["6,0","7,0","8,0","9,0"], ["15,6","15,7","15,8","15,9"], ["9,15","8,15","7,15","6,15"], ["0,9","0,8","0,7","0,6"] ];
 const REALMS = [
   { realm:"Mountain",   lanes:[ line(10,0,1,1,6),    line(10,1,1,1,5),    line(9,1,1,1,6) ] },
   { realm:"Forest",     lanes:[ line(15,10,-1,1,6),  line(14,10,-1,1,5),  line(14,9,-1,1,6) ] },
@@ -360,7 +377,7 @@ function landOn(S, p, ui){
   fx({
     draw(n){ drawCards(S, p, n); },
     energy(n){ p.energy = Math.max(0, p.energy + n); },
-    heal(n){ const h=heal(p, n, S); say(S, `  → ${p.name} heals ${h}.`); },
+    heal(n){ const h=heal(p, n, S); if(h!=null) say(S, `  → ${p.name} heals ${h}.`); },
     loseHp(n){ loseHp(p, n); say(S, `  → ${p.name} loses ${n} HP.`); },
     discardChosen(){
       if(!p.hand.length){ say(S, "  → no card to discard."); return; }
@@ -427,7 +444,7 @@ function settleTurn(S, ui){
 function allowed(S){
   const main = S.phase==="Main", done = S.winner!=null;
   if(done) return { roll:false, cards:false, switchChar:false, attack:false, end:false, events:false };
-  return { roll: S.phase==="Move" || (main && !!S.debug), cards:main, switchChar:main, attack:main || !!S.players[S.current].bonusAttack, end:main || S.phase==="After", events:true };
+  return { roll: S.phase==="Move", cards:main, switchChar:main, attack:main || !!S.players[S.current].bonusAttack, end:main || S.phase==="After" || !!S.debug, events:true };
 }
 function startTurn(S, ui){
   const p = S.players[S.current];
@@ -438,7 +455,7 @@ function startTurn(S, ui){
   drawCards(S, p, 1);
   say(S, `${p.name}'s turn: +1 energy (now ${p.energy}), drew a card.`);
   const regen = startRegen(p);
-  if(regen){ heal(p, regen, S); say(S, `${p.name} heals ${regen} (Forager's Resilience).`); }
+  if(regen){ const h = heal(p, regen, S); if(h!=null) say(S, `${p.name} heals ${h} (Forager's Resilience).`); }
   p.startTurnHp = p.hp;
   S.phase = "Move";
   if(p.noMoveNext){ p.noMoveNext = false; S.phase = "Main"; say(S, `⛔ ${p.name} cannot move this turn.`); }
@@ -446,15 +463,20 @@ function startTurn(S, ui){
 // rolled=false is a fixed move (Steady March): it lands normally, but no roll-based effects apply.
 function roll(S, n, ui, rolled=true){
   const p = S.players[S.current];
+  S.phase = "Main";   // one roll per turn, even if something below stops partway
   let steps = n;
   if(rolled){
     say(S, `🎲 ${p.name} rolled ${n}.`);
     if(n>=5 && supportActive(p, "Critical Hit")){ p.nextAttackBonus += 2; say(S, "  → Critical Hit: next attack +2."); }
     if(n<=2 && supportActive(p, "Sharpened Reflexes")){ p.energy += 1; say(S, "  → Sharpened Reflexes: +1 energy."); }
-    if(n%2===0 && effectActive(p, "Hidden Shortcut")){ steps = 2*n; say(S, `  → Hidden Shortcut: moving ${steps}.`); }
+    if(n%2===0 && stacks(p, "Hidden Shortcut")){ steps = n * 2**stacks(p, "Hidden Shortcut"); say(S, `  → Hidden Shortcut: moving ${steps}.`); }
   } else say(S, `${p.name} moves exactly ${n}.`);
   moveForward(S, p, steps, ui);
   checkMomentum(S, p);
+  arrive(S, p, ui);
+}
+// The end of the turn's movement: Duelist's Challenge, then the space you land on activates.
+function arrive(S, p, ui){
   if(supportActive(p, "Duelist's Challenge") && S.players.some(o=>o!==p && !isOut(o) && o.pos===p.pos)){ p.nextAttackBonus += 2; say(S, "  → Duelist's Challenge: next attack +2."); }
   S.phase = "Main";
   landOn(S, p, ui);
@@ -465,11 +487,12 @@ function steadyMarch(S, ui){
   if(S.phase!=="Move" || !supportActive(p, "Steady March")) return false;
   roll(S, 3, ui, false); return true;
 }
+// Teleportation Spell is the turn's movement, so unlike a card teleport the space it lands on activates.
 function teleportMove(S, ui){
   const p = S.players[S.current];
   if(S.phase!=="Move" || !supportActive(p, "Teleportation Spell")) return false;
   if(!teleportTo(S, p, 3, false, ui)) return false;
-  S.phase = "Main"; settleTurn(S, ui); return true;
+  arrive(S, p, ui); return true;
 }
 function skipMove(S){ if(S.phase==="Move") S.phase = "Main"; }
 function switchActive(S, idx){
@@ -480,8 +503,8 @@ function switchActive(S, idx){
 function endTurn(S, ui){
   const p = S.players[S.current];
   if(!isOut(p)) resolveEndOfTurn(S, p);
-  if(!isOut(p) && supportActive(p, "Priestess' Blessing")){ const h = heal(p, 1, S); say(S, `  → Priestess' Blessing heals ${h}.`); }
-  if(!isOut(p) && supportActive(p, "Endurance Training") && !p.attackedThisTurn){ const h = heal(p, 3, S); say(S, `  → Endurance Training heals ${h}.`); }
+  if(!isOut(p) && supportActive(p, "Priestess' Blessing")){ const h = heal(p, 1, S); if(h!=null) say(S, `  → Priestess' Blessing heals ${h}.`); }
+  if(!isOut(p) && supportActive(p, "Endurance Training") && !p.attackedThisTurn){ const h = heal(p, 3, S); if(h!=null) say(S, `  → Endurance Training heals ${h}.`); }
   if(!isOut(p) && supportActive(p, "Calculated Strategy") && !p.cardsPlayedThisTurn){ drawCards(S, p, 1); say(S, "  → Calculated Strategy: draw 1."); }
   if(p.momentumMark==="now") p.momentumMark = null;
   for(let k=1;k<=S.players.length;k++){
@@ -518,7 +541,7 @@ function noteDamage(S, p, n){   // Adrenaline Rush adds up damage until the owne
   const e = p.effects.find(x=>x.card==="Adrenaline Rush");
   if(!e || !effectActive(p, "Adrenaline Rush")) return;
   e.taken = (e.taken||0) + n;
-  if(e.taken>=5){ p.energy += 3; p.effects = p.effects.filter(x=>x!==e); say(S, `  → Adrenaline Rush: ${p.name} gains 3 energy.`); }
+  if(e.taken>=5){ const g = 3*stacks(p, "Adrenaline Rush"); p.energy += g; p.effects = p.effects.filter(x=>x.card!=="Adrenaline Rush"); say(S, `  → Adrenaline Rush: ${p.name} gains ${g} energy.`); }
 }
 function takeDamage(S, d, n){ loseHp(d, n); say(S, `  → ${d.name} takes ${n}.`); noteDamage(S, d, n); }
 function takeSelfDamage(S, p, n){
@@ -535,19 +558,19 @@ function resolveAttack(S, atkIndex, target, roll, energyUsed, ui, char){
   const strike = (d, n)=>{
     const dmg = combatDamage({ base:n, attacker:p, defender:d, kind, isArea }); hits.push(d);
     if(kind==="basic" && supportActive(p, "Alchemist's Exchange")){   // no damage: half of it becomes energy
-      const e = Math.floor(dmg/2); p.energy += e; say(S, `  → Alchemist's Exchange: ${d.name} takes no damage; ${p.name} gains ${e} energy.`); return 0;
+      const e = Math.floor(dmg/2); p.energy += e; say(S, `  → Alchemist's Exchange: ${d.name} takes no damage; ${p.name} gains ${e} energy.`); retaliate(d); return 0;
     }
     takeDamage(S, d, dmg); noteDealt(S, p, dmg); retaliate(d); return dmg;
   };
   const retaliate = (d)=>{   // the defender's lasting cards strike back at the attacker
-    if(effectActive(d, "Armour of Thorns")){ say(S, `  → Armour of Thorns (${d.name}):`); takeDamage(S, p, 1); }
-    if(effectActive(d, "Counterstrike") && distance(p.pos, d.pos)<5){ say(S, `  → Counterstrike (${d.name}):`); takeDamage(S, p, 2); }
+    if(stacks(d, "Armour of Thorns")){ say(S, `  → Armour of Thorns (${d.name}):`); takeDamage(S, p, stacks(d, "Armour of Thorns")); }
+    if(stacks(d, "Counterstrike") && distance(p.pos, d.pos)<5){ say(S, `  → Counterstrike (${d.name}):`); takeDamage(S, p, 2*stacks(d, "Counterstrike")); }
   };
-  let moltenPool = 0, ritual = kind==="skill" && effectActive(p, "Lifeblood Ritual");
+  let moltenPool = 0, ritual = kind==="skill" ? stacks(p, "Lifeblood Ritual") : 0;
   const healSelf = (n)=>{
-    if(ritual){ n += 1; ritual = false; }   // Lifeblood Ritual: once per skill attack
+    if(ritual){ n += ritual; ritual = 0; }   // Lifeblood Ritual: once per skill attack
     if(molten){ moltenPool += n; return; }
-    const h = heal(p, n, S); say(S, `  → ${p.name} heals ${h} (now ${p.hp}/${p.maxHp}).`);
+    const h = heal(p, n, S); if(h!=null) say(S, `  → ${p.name} heals ${h} (now ${p.hp}/${p.maxHp}).`);
   };
   say(S, `${p.name}'s ${who.name} uses ${atk.name} (-${energyUsed}⚡).`);
   atk.resolve({
@@ -556,7 +579,7 @@ function resolveAttack(S, atkIndex, target, roll, energyUsed, ui, char){
     splash(n){ const realm = target && realmOf(target.pos); if(realm) others(o=>o!==target && realmOf(o.pos)===realm).forEach(o=>strike(o, n)); },
     drain(n, healEach){ const realm = realmOf(p.pos); if(realm) others(o=>realmOf(o.pos)===realm).forEach(o=>{ strike(o, n); healSelf(healEach); }); },
     hitWithin(range, n){ withinRange(S, S.current, range).forEach(i=>strike(S.players[i], n)); },
-    steal(n){ if(!target) return; const dealt = Math.min(combatDamage({ base:n, attacker:p, defender:target, kind, isArea }), target.hp);
+    steal(n){ if(!target) return; const dealt = combatDamage({ base:n, attacker:p, defender:target, kind, isArea });   // counted in full, like strike
       takeDamage(S, target, dealt); noteDealt(S, p, dealt); hits.push(target); retaliate(target); healSelf(n); },   // heals the full amount, capped like any heal
     heal: healSelf,
     selfDmg(n){ takeSelfDamage(S, p, n); },
@@ -570,10 +593,10 @@ function resolveAttack(S, atkIndex, target, roll, energyUsed, ui, char){
     if(!to || isOut(to)){ const pi = pickOpponent(S, ui, "Molten Power: which opponent?", true); to = pi==null ? null : S.players[pi]; }
     if(to){ const dmg = moltenDamage(moltenPool); takeDamage(S, to, dmg); noteDealt(S, p, dmg); }
   }
-  if(kind==="ultimate" && effectActive(p, "Titanic Slam")){   // once: every opponent takes 2
-    p.effects = p.effects.filter(e=>e.card!=="Titanic Slam");
+  if(kind==="ultimate" && stacks(p, "Titanic Slam")){   // once: every opponent takes 2 (4 if doubled)
+    const n = 2*stacks(p, "Titanic Slam"); p.effects = p.effects.filter(e=>e.card!=="Titanic Slam");
     say(S, "  → Titanic Slam:");
-    others(()=>true).forEach(o=>{ takeDamage(S, o, 2); noteDealt(S, p, 2); });
+    others(()=>true).forEach(o=>{ takeDamage(S, o, n); noteDealt(S, p, n); });
   }
   return hits;
 }
@@ -616,15 +639,18 @@ function attackFlow(S, atkIndex, ui){
     hits.push(...resolveAttack(S, index, target, i===0 ? firstRoll : rollFor(c.attacks[index]), cost, ui, c));
   });
   p.nextAttackBonus = 0;
-  hits.forEach(d=>{ d.effects = d.effects.filter(e=>e.card!=="Unyielding Strength" && e.card!=="Magic Barrier"); });   // each blocks one attack
+  hits.forEach(d=>{   // each blocks one attack; a doubled Magic Barrier blocks two
+    const mb = d.effects.findIndex(e=>e.card==="Magic Barrier"); if(mb>=0) d.effects.splice(mb, 1);
+    d.effects = d.effects.filter(e=>e.card!=="Unyielding Strength");
+  });
   if(relentlessApplies(S, p)){   // Relentless Assault: mandatory, free, may pick a new target, no retrigger
     say(S, "Relentless Assault: a free skill attack.");
     const pi = activeChar(p).attacks[1].target==="enemy" ? pickOpponent(S, ui, "Relentless Assault: attack which player?", true) : null;
     resolveAttack(S, 1, pi==null ? null : S.players[pi], null, 0, ui);
   }
   const killed = S.players.some((o,i)=>i!==S.current && isOut(o) && !o.out);
-  if(killed && !isOut(p) && effectActive(p, "Blade Dance")){   // Blade Dance: one free attack
-    p.effects = p.effects.filter(e=>e.card!=="Blade Dance"); p.bonusAttack = true;
+  if(killed && !isOut(p) && effectActive(p, "Blade Dance")){   // Blade Dance: one free attack per copy
+    p.effects.splice(p.effects.findIndex(e=>e.card==="Blade Dance"), 1); p.bonusAttack = true;
     say(S, "Blade Dance: attack again for free.");
   }
   settleTurn(S, ui);
@@ -634,21 +660,24 @@ function attackFlow(S, atkIndex, ui){
 /* ---- Event cards ---- */
 function typeActive(p, def){ return !def.cls || activeType(p)===def.cls; }
 function effectActive(p, name){ return p.effects.some(e=>e.card===name) && typeActive(p, cardByName(name)); }
+// A card played on a doubled space adds its effect twice, and lasting effects count each copy.
+function stacks(p, name){ return typeActive(p, cardByName(name)) ? p.effects.filter(e=>e.card===name).length : 0; }
 function addEffect(p, e){ p.effects.push({ ...e }); }
 const END_OF_TURN = {
   "Quick Draw":(S,p)=>{ if(p.usedBasicThisTurn){ p.energy += 1; say(S, `  → Quick Draw: ${p.name} gains 1 energy.`); } },
-  "Warrior's Endurance":(S,p)=>{ if(!p.movedThisTurn){ const h = heal(p, 2, S); say(S, `  → Warrior's Endurance heals ${h}.`); } },
+  "Warrior's Endurance":(S,p)=>{ if(!p.movedThisTurn){ const h = heal(p, 2, S); if(h!=null) say(S, `  → Warrior's Endurance heals ${h}.`); } },
   "Mystic Insight":(S,p)=>{ if(!p.attackedThisTurn){ drawCards(S, p, 2); say(S, `  → Mystic Insight: ${p.name} draws 2.`); } },
 };
 function resolveEndOfTurn(S, p){
   p.effects.filter(e=>e.until==="endOfTurn").forEach(e=>{ if(END_OF_TURN[e.card] && effectActive(p, e.card)) END_OF_TURN[e.card](S, p); });
   p.effects = p.effects.filter(e=>e.until!=="endOfTurn");
 }
-function eventApi(S, p, ui){
+// ctx is shared by both runs of a doubled card.
+function eventApi(S, p, ui, ctx={}){
   const pi = S.players.indexOf(p);
   return { p,
     energy(n){ p.energy = Math.max(0, p.energy + n); },
-    heal(n){ const h = heal(p, n, S); say(S, `  → ${p.name} heals ${h} (now ${p.hp}/${p.maxHp}).`); },
+    heal(n){ const h = heal(p, n, S); if(h!=null) say(S, `  → ${p.name} heals ${h} (now ${p.hp}/${p.maxHp}).`); },
     selfDmg(n){ takeSelfDamage(S, p, n); },
     draw(n){ drawCards(S, p, n); },
     hand(){ return p.hand.length; },
@@ -675,13 +704,14 @@ function eventApi(S, p, ui){
     chooseNumber(min, max, title){ const n = ui.chooseNumber ? ui.chooseNumber(min, max, title) : null; return n==null ? max : Math.max(min, Math.min(max, n)); },
     moveExtra(n){ moveByCard(S, p, n, ui); say(S, `  → ${p.name} moves ${n} to ${spaceLabel(p.pos)}.`); },
     attackBonus(n){ p.nextAttackBonus += n; say(S, `  → next attack +${n}.`); },
-    roll(){ const r = rollDie(S, p, ui, "Time Warp"); say(S, `  🎲 ${p.name} rolled ${r}.`); return r; },
-    swapWithin(range){
-      const opts = withinRange(S, pi, range);
-      if(!opts.length){ say(S, `  → no opponent within ${range} spaces.`); return; }
+    roll(){ const r = rollDie(S, p, ui, "Time Warp"); say(S, `  🎲 Time Warp roll (not a movement roll): ${p.name} rolled ${r}.`); return r; },
+    swapWithin(range){   // a doubled swap can't swap back with the same opponent
+      const swapped = ctx.swapped ||= [];
+      const opts = withinRange(S, pi, range).filter(i=>!swapped.includes(i));
+      if(!opts.length){ say(S, `  → no ${swapped.length ? "other " : ""}opponent within ${range} spaces.`); return; }
       const t = opts.length>1 ? ui.choosePlayer(opts, `Swap places with which opponent within ${range} spaces?`) : opts[0];
       if(t==null) return;
-      const o = S.players[t];
+      const o = S.players[t]; swapped.push(t);
       [p.pos,p.trail,o.pos,o.trail] = [o.pos,o.trail,p.pos,p.trail]; p.doubleUsedAt = o.doubleUsedAt = null;
       say(S, `  → ${p.name} swaps places with ${o.name}.`);
     },
@@ -709,18 +739,19 @@ function eventApi(S, p, ui){
       const [c] = o.hand.splice(i, 1); S.discard.push(c); say(S, `  → ${o.name} discards ${c}.`);
     },
     returnToDeck(n){
-      for(let k=0;k<n && p.hand.length;k++){
+      let k = 0;
+      for(;k<n && p.hand.length;k++){
         const i = ui.chooseCard(p.hand, `Ancient Knowledge: shuffle which card back into the deck? (${n-k} left)`) ?? 0;
         const [c] = p.hand.splice(i, 1); S.deck.push(c);
       }
-      S.deck = shuffle(S.deck); say(S, `  → ${p.name} shuffles ${n} cards back into the deck.`);
+      S.deck = shuffle(S.deck); say(S, `  → ${p.name} shuffles ${k} card${k===1?"":"s"} back into the deck.`);
     },
     teleport(range, unoccupied){ teleportTo(S, p, range, unoccupied, ui); },
     copyLastEvent(){
       const last = S.lastEvent && cardByName(S.lastEvent);
       if(!last || !last.apply){ say(S, "  → no event card to copy."); return; }
       if(!typeActive(p, last)){ say(S, `  → copies ${last.name}, but it only works for ${last.cls}: no effect.`); return; }
-      say(S, `  → copies ${last.name}:`); last.apply(eventApi(S, p, ui));
+      say(S, `  → copies ${last.name}:`); last.apply(eventApi(S, p, ui, ctx));
     },
     log(m){ say(S, m); },
   };
@@ -734,7 +765,7 @@ function playEvent(S, handIdx, ui){
   say(S, `${p.name} played ${name}.`);
   const twice = onDoubleSpace(p); if(twice) p.doubleUsedAt = p.pos;
   if(!works) say(S, "  → no effect.");
-  else if(def.apply){ def.apply(eventApi(S, p, ui)); if(twice && S.winner==null){ say(S, "  → doubled:"); def.apply(eventApi(S, p, ui)); } }
+  else if(def.apply){ const ctx = {}; def.apply(eventApi(S, p, ui, ctx)); if(twice && S.winner==null){ say(S, "  → doubled:"); def.apply(eventApi(S, p, ui, ctx)); } }
   else say(S, twice ? "  → apply this card's text by hand, twice." : "  → apply this card's text by hand.");
   if(name!=="Stolen Tactics") S.lastEvent = name;   // copying a copy repeats the original card
   settleTurn(S, ui);
@@ -766,7 +797,7 @@ function refinedSwap(S, handIdx){
 
 const Rules = { takeDamage, echoingAvailable, typeActive, addEffect, playEvent, equipSupport, libraryDraw, refinedSwap, steadyMarch, teleportMove, rollDie, supportActive, settle, settleTurn, attackFlow, attackCost, moltenDamage, allowed, startTurn, roll, skipMove, switchActive, endTurn, opponents, isOut, ROSTER, TERRAINS, CARDS, CARD_POOL, cardByName, buildDeck, shuffle, drawCards, say,
   typeOf, activeChar, activeType, distinctTypes, loseHp, selfDamage, heal,
-  combatDamage, startRegen,
+  combatDamage, startRegen, REALM_EFFECTS, realmEffects, attackerBonuses,
   SAVE_VERSION, isCompatibleSave, createPlayer,
   spaceXY, SPACES, START_SPACE, nextOptions, prevSpace, realmOf, spaceLabel, SPACE_EFFECTS,
   laneChoices, moveForward, moveByCard, moveBack, landOn, spaceDamageBonus, spaceCostCut, onDoubleSpace, distance, withinRange };
