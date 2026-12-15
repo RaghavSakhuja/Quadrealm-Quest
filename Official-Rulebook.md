@@ -194,8 +194,8 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 | Attack | Cost | Effect |
 |---|---|---|
 | Simple Arrow | 0 | Deal 2 damage. |
-| Heavy Arrow | 2 | Deal 4 damage. |
-| Exploding Arrow | 4 | Deal 4 damage to the target, and 2 damage to every other opponent whose piece is in the same realm as the target. |
+| Heavy Arrow | 2 | Deal 3 damage to the target, and 1 damage to every other opponent. |
+| Exploding Arrow | 3 | Deal 4 damage to the target, and 2 damage to every other opponent. |
 
 **Ballista Engineer** (20 HP)
 
@@ -203,17 +203,17 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 |---|---|---|
 | Bolt Launcher | 0 | Deal 2 damage. |
 | Piercing Spear | 3 | Deal 3 damage to the target and to every other opponent whose piece is in the same realm as the target. |
-| Tracking Radar | 4 | Deal 5 damage. If the target moved during their last turn, deal 3 more. |
+| Tracking Radar | 4 | Deal 5 damage. If the target moved during their last turn, deal 4 more. |
 
 ### Close Range
 
-**Knight** (30 HP)
+**Knight** (25 HP)
 
 | Attack | Cost | Effect |
 |---|---|---|
 | Thrusting Sword | 0 | Deal 2 damage. |
 | Heavy Blow | 2 | Deal 5 damage. |
-| Excalibur Strike | 3 | Deal 7 damage. |
+| Excalibur Strike | 3 | Deal 8 damage. |
 
 **Samurai** (25 HP)
 
@@ -221,7 +221,7 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 |---|---|---|
 | Quick Slash | 0 | Deal 2 damage. |
 | Shadow Step | 2 | Deal 4 damage. The target cannot move on their next turn. |
-| Warrior's Stand | 4 | Deal 9 damage. The target cannot move on their next turn. |
+| Warrior's Stand | 4 | Deal 8 damage. The target cannot move on their next turn. |
 
 ### Mage
 
@@ -230,15 +230,15 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 | Attack | Cost | Effect |
 |---|---|---|
 | Water Ball | 0 | Deal 2 damage. |
-| Misty Fog | 3 | Deal 2 damage and heal 2 HP. |
-| Potion Blast | 4 | Heal 6 HP. |
+| Misty Fog | 2 | Deal 2 damage and heal 3 HP. |
+| Potion Blast | 4 | Heal 8 HP. |
 
-**Necromancer** (20 HP)
+**Necromancer** (15 HP)
 
 | Attack | Cost | Effect |
 |---|---|---|
 | Spirit Orb | 0 | Deal 2 damage. |
-| Spirit Drain | 4 | Every opponent whose piece is in your realm loses 2 HP, and you heal 2 HP for each of them. |
+| Spirit Drain | 4 | Steal 2 HP from each opponent: each loses 2 HP, and you heal 2 HP for each of them. |
 | Dark Resurrection | 5 | Steal 5 HP from the target. You cannot move on your next turn. |
 
 ### Brute
@@ -248,15 +248,15 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 | Attack | Cost | Effect |
 |---|---|---|
 | Stone Throw | 0 | Deal 2 damage. |
-| Rampage | 2 | Deal 4 damage and take 1 self-damage. |
-| Sacrificial Rampage | 5 | Deal 15 damage, and take self-damage equal to half your remaining HP. |
+| Shrug it Off | 2 | Deal 4 damage and take 1 self-damage. |
+| Sacrificial Rampage | 5 | Deal 20 damage, and take self-damage equal to half your remaining HP. |
 
-**Titan Warlord** (35 HP)
+**Titan Warlord** (30 HP)
 
 | Attack | Cost | Effect |
 |---|---|---|
 | Battle Cry | 0 | Deal 3 damage and take 1 self-damage. |
-| Devastating Blow | 2 | Deal 6 damage and take 2 self-damage. |
+| Shroomed-UP | 2 | Deal 6 damage and take 2 self-damage. |
 | Apocalyptic Slam | All your energy | Deal 3 damage for each energy spent on the Slam, and take 1 self-damage for each. |
 
 ### Wildcard
@@ -265,11 +265,11 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 
 | Attack | Cost | Effect |
 |---|---|---|
-| All or Nothing | 0 | Roll the die. On 1–3, deal 0 damage. On 4–6, deal 3 damage. |
-| Game of Dice | Half the roll | Roll the die. Deal damage equal to the roll, halved on 2, 4 or 6. |
+| All or Nothing | 0 | Roll the die. On an odd roll, deal 1 damage. |
+| Game of Dice | Half the roll | Roll the die. Deal damage equal to the roll. |
 | Fate's Hand | 4 | Roll the die. On 5–6, deal 10 damage and draw 2 cards. |
 
-**Tactician** (20 HP)
+**Tactician** (25 HP)
 
 | Attack | Cost | Effect |
 |---|---|---|
@@ -404,7 +404,7 @@ Each question lists the answer this draft currently uses.
 | Q11 | Always round down. |
 | Q12 | Apocalyptic Slam counts the energy spent on the Slam. |
 | Q13 | Sacrificial Rampage uses your team HP. |
-| Q14 | Misty Fog deals 2 damage and heals 2 HP. |
+| Q14 | Misty Fog deals 2 damage and heals 3 HP. |
 | Q15 | Chaos Swap: choose an opponent and swap your piece with theirs. |
 | Q16 | Relentless Assault: any attack by your active Brute in Mountain gives one extra skill attack of the same character, for free. Molten Power: healing becomes damage at 2:3, so heal 2 becomes 3 damage. |
 | Q17 | Up to 2 support cards. Free to equip and swap. A support card that leaves its slot is discarded and never returns to your hand. |
