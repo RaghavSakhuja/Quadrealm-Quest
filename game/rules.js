@@ -1,57 +1,57 @@
 // Game data and pure rules. No DOM access: loaded by the browser (window.Rules) and by Node tests (require).
 (function(){
-// Character roster from the rulebook. img = file in Cards/.
+// Character roster from the printed character cards. img = file in Cards/.
 // Each attack: target ("enemy"|"none"), optional area/needsRoll/costOf, and resolve(api). Index 0 basic, 1 skill, 2 ultimate.
 const ROSTER = [
   { id:"archer", name:"Archer", hp:20, img:"Archer.png", attacks:[
     {name:"Simple Arrow", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
-    {name:"Heavy Arrow", cost:2, note:"4 dmg", target:"enemy", resolve:a=>a.hit(4)},
-    {name:"Exploding Arrow", cost:4, note:"4 dmg + 2 to others in the target's realm", target:"enemy", area:true, resolve:a=>{ a.hit(4); a.splash(2); }},
+    {name:"Heavy Arrow", cost:2, note:"3 dmg + 1 to every other opponent", target:"enemy", area:true, resolve:a=>{ a.hit(3); a.hitOthers(1); }},
+    {name:"Exploding Arrow", cost:3, note:"4 dmg + 2 to every other opponent", target:"enemy", area:true, resolve:a=>{ a.hit(4); a.hitOthers(2); }},
   ]},
   { id:"ballista", name:"Ballista Engineer", hp:20, img:"Ballista Engineer.png", attacks:[
     {name:"Bolt Launcher", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
     {name:"Piercing Spear", cost:3, note:"3 dmg to the target and others in its realm", target:"enemy", area:true, resolve:a=>{ a.hit(3); a.splash(3); }},
-    {name:"Tracking Radar", cost:4, note:"5 dmg (+3 if target moved)", target:"enemy", resolve:a=>a.hit(5 + (a.targetMoved?3:0))},
+    {name:"Tracking Radar", cost:4, note:"5 dmg (+4 if target moved)", target:"enemy", resolve:a=>a.hit(5 + (a.targetMoved?4:0))},
   ]},
-  { id:"knight", name:"Knight", hp:30, img:"Knight.png", attacks:[
+  { id:"knight", name:"Knight", hp:25, img:"Knight.png", attacks:[
     {name:"Thrusting Sword", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
     {name:"Heavy Blow", cost:2, note:"5 dmg", target:"enemy", resolve:a=>a.hit(5)},
-    {name:"Excalibur Strike", cost:3, note:"7 dmg", target:"enemy", resolve:a=>a.hit(7)},
+    {name:"Excalibur Strike", cost:3, note:"8 dmg", target:"enemy", resolve:a=>a.hit(8)},
   ]},
   { id:"samurai", name:"Samurai", hp:25, img:"Samurai.png", attacks:[
     {name:"Quick Slash", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
     {name:"Shadow Step", cost:2, note:"4 dmg + stop target move", target:"enemy", resolve:a=>{ a.hit(4); a.noMove(a.target); }},
-    {name:"Warrior's Stand", cost:4, note:"9 dmg + stop target move", target:"enemy", resolve:a=>{ a.hit(9); a.noMove(a.target); }},
+    {name:"Warrior's Stand", cost:4, note:"8 dmg + stop target move", target:"enemy", resolve:a=>{ a.hit(8); a.noMove(a.target); }},
   ]},
   { id:"cleric", name:"Cleric", hp:15, img:"Cleric.png", attacks:[
     {name:"Water Ball", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
-    {name:"Misty Fog", cost:3, note:"2 dmg + heal 2", target:"enemy", resolve:a=>{ a.hit(2); a.heal(2); }},
-    {name:"Potion Blast", cost:4, note:"Heal 6", target:"none", resolve:a=>a.heal(6)},
+    {name:"Misty Fog", cost:2, note:"2 dmg + heal 3", target:"enemy", resolve:a=>{ a.hit(2); a.heal(3); }},
+    {name:"Potion Blast", cost:4, note:"Heal 8", target:"none", resolve:a=>a.heal(8)},
   ]},
-  { id:"necromancer", name:"Necromancer", hp:20, img:"Necromancer.png", attacks:[
+  { id:"necromancer", name:"Necromancer", hp:15, img:"Necromancer.png", attacks:[
     {name:"Spirit Orb", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
-    {name:"Spirit Drain", cost:4, note:"Opponents in your realm lose 2; heal 2 for each", target:"none", area:true, resolve:a=>a.drain(2,2)},
+    {name:"Spirit Drain", cost:4, note:"Steal 2 HP from each opponent", target:"none", area:true, resolve:a=>a.drain(2,2)},
     {name:"Dark Resurrection", cost:5, note:"Steal 5 HP, self can't move next turn", target:"enemy", resolve:a=>{ a.steal(5); a.noMove(a.player); }},
   ]},
   { id:"berserker", name:"Berserker", hp:30, img:"Berserker.png", attacks:[
     {name:"Stone Throw", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
-    {name:"Rampage", cost:2, note:"4 dmg + 1 self", target:"enemy", resolve:a=>{ a.hit(4); a.selfDmg(1); }},
-    {name:"Sacrificial Rampage", cost:5, note:"15 dmg + lose half your HP", target:"enemy", resolve:a=>{ a.hit(15); a.selfDmg(Math.floor(a.player.hp/2)); }},
+    {name:"Shrug it Off", cost:2, note:"4 dmg + 1 self", target:"enemy", resolve:a=>{ a.hit(4); a.selfDmg(1); }},
+    {name:"Sacrificial Rampage", cost:5, note:"20 dmg + lose half your HP", target:"enemy", resolve:a=>{ a.hit(20); a.selfDmg(Math.floor(a.player.hp/2)); }},
   ]},
-  { id:"titan", name:"Titan Warlord", hp:35, img:"Titan Warloard.png", attacks:[
+  { id:"titan", name:"Titan Warlord", hp:30, img:"Titan Warloard.png", attacks:[
     {name:"Battle Cry", cost:0, note:"3 dmg + 1 self", target:"enemy", resolve:a=>{ a.hit(3); a.selfDmg(1); }},
-    {name:"Devastating Blow", cost:2, note:"6 dmg + 2 self", target:"enemy", resolve:a=>{ a.hit(6); a.selfDmg(2); }},
+    {name:"Shroomed-UP", cost:2, note:"6 dmg + 2 self", target:"enemy", resolve:a=>{ a.hit(6); a.selfDmg(2); }},
     {name:"Apocalyptic Slam", cost:0, note:"3× all energy as dmg + self = energy", target:"enemy",
       costOf:p=>p.energy, resolve:a=>{ a.hit(3*a.energyUsed); a.selfDmg(a.energyUsed); }},
   ]},
   { id:"gambler", name:"Gambler", hp:25, img:"Gambler.png", attacks:[
-    {name:"All or Nothing", cost:0, note:"3 dmg (0 if roll 1-3)", target:"enemy", needsRoll:true, resolve:a=>a.hit(a.roll<=3?0:3)},
-    {name:"Game of Dice", cost:0, note:"dmg = roll (halved if even), cost = half the roll, rounded down", target:"enemy", needsRoll:true,
-      costOf:(p,roll)=>Math.floor(roll/2), resolve:a=>a.hit(a.roll%2===0?Math.floor(a.roll/2):a.roll)},
+    {name:"All or Nothing", cost:0, note:"1 dmg if you roll odd", target:"enemy", needsRoll:true, resolve:a=>a.hit(a.roll%2)},
+    {name:"Game of Dice", cost:0, note:"dmg = roll, cost = half the roll, rounded down", target:"enemy", needsRoll:true,
+      costOf:(p,roll)=>Math.floor(roll/2), resolve:a=>a.hit(a.roll)},
     {name:"Fate's Hand", cost:4, note:"If roll 5-6: 10 dmg + draw 2", target:"enemy", needsRoll:true,
       resolve:a=>{ if(a.roll>=5){ a.hit(10); a.draw(2); } else a.log("Fate's Hand fizzled (needed 5-6)."); }},
   ]},
-  { id:"tactician", name:"Tactician", hp:20, img:"Tactician.png", attacks:[
+  { id:"tactician", name:"Tactician", hp:25, img:"Tactician.png", attacks:[
     {name:"Reinforcement Order", cost:0, note:"Draw 1 card", target:"none", resolve:a=>a.draw(1)},
     {name:"Chaos Swap", cost:2, note:"Swap board positions with an opponent", target:"enemy", resolve:a=>a.swap()},
     {name:"Landmine", cost:3, note:"5 dmg to every opponent within 4 spaces", target:"none", area:true, resolve:a=>a.hitWithin(4, 5)},
@@ -577,7 +577,8 @@ function resolveAttack(S, atkIndex, target, roll, energyUsed, ui, char){
     player:p, target, roll, energyUsed, targetMoved: !!(target && target.movedThisTurn),
     hit(n){ if(target) strike(target, n); },
     splash(n){ const realm = target && realmOf(target.pos); if(realm) others(o=>o!==target && realmOf(o.pos)===realm).forEach(o=>strike(o, n)); },
-    drain(n, healEach){ const realm = realmOf(p.pos); if(realm) others(o=>realmOf(o.pos)===realm).forEach(o=>{ strike(o, n); healSelf(healEach); }); },
+    hitOthers(n){ others(o=>o!==target).forEach(o=>strike(o, n)); },   // wherever they are, unlike splash
+    drain(n, healEach){ others(()=>true).forEach(o=>{ strike(o, n); healSelf(healEach); }); },
     hitWithin(range, n){ withinRange(S, S.current, range).forEach(i=>strike(S.players[i], n)); },
     steal(n){ if(!target) return; const dealt = combatDamage({ base:n, attacker:p, defender:target, kind, isArea });   // counted in full, like strike
       takeDamage(S, target, dealt); noteDealt(S, p, dealt); hits.push(target); retaliate(target); healSelf(n); },   // heals the full amount, capped like any heal
