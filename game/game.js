@@ -46,77 +46,13 @@ function revive(saved){
 function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch(e){} }
 
 /* ========================= SETUP UI ========================= */
-let setup = { playerCount: 0, seats: [], activeSeat: 0 };
-
 const $ = sel => document.querySelector(sel);
 
-document.querySelectorAll("[data-pc]").forEach(b=>{
-  b.onclick = () => {
-    setup.playerCount = +b.dataset.pc;
-    setup.seats = Array.from({length:setup.playerCount}, (_,i)=>({ name:`Player ${i+1}`, picks:[] }));
-    setup.activeSeat = 0;
-    $("#pcLabel").textContent = `${setup.playerCount} players`;
-    renderSeats(); renderCharGrid(); updateStart();
-  };
-});
-
-function renderSeats(){
-  const el = $("#seats"); el.innerHTML="";
-  setup.seats.forEach((s,i)=>{
-    const d = document.createElement("div");
-    d.className="seat";
-    d.innerHTML = `<h3>${s.name} <span class="count">(${s.picks.length}/3)</span></h3>
-      <div>${s.picks.length ? "" : "<span style='color:var(--muted)'>no picks yet</span>"}</div>`;
-    s.picks.forEach((id,pi)=>{   // the highlighted pick starts as the active character
-      const pick = document.createElement("button");
-      pick.textContent = ROSTER.find(r=>r.id===id).name + (pi===(s.active||0) ? " ★" : "");
-      pick.className = pi===(s.active||0) ? "primary" : "ghost";
-      pick.title = "Start with this active character";
-      pick.onclick = ()=>{ s.active = pi; renderSeats(); };
-      d.appendChild(pick);
-    });
-    const btn = document.createElement("button");
-    btn.textContent = (i===setup.activeSeat)?"Drafting…":"Draft for this seat";
-    btn.className = (i===setup.activeSeat)?"primary":"ghost";
-    btn.onclick = ()=>{ setup.activeSeat=i; renderSeats(); renderCharGrid(); };
-    d.appendChild(btn);
-    el.appendChild(d);
-  });
-  $("#draftFor").textContent = setup.seats[setup.activeSeat]?.name || "";
-}
-
-function renderCharGrid(){
-  const grid = $("#charGrid"); grid.innerHTML="";
-  const seat = setup.seats[setup.activeSeat];
-  ROSTER.forEach(c=>{
-    const picked = seat && seat.picks.includes(c.id);
-    const d = document.createElement("div");
-    d.className = "char-card"+(picked?" sel":"");
-    d.innerHTML = `<img src="${ASSET.cards+c.img}" alt="${c.name}"/>
-      <div class="nm">${c.name}</div><div class="hp">${c.hp} HP</div>`;
-    d.onclick = ()=>{
-      if(!seat) return;
-      if(picked){ seat.picks = seat.picks.filter(x=>x!==c.id); seat.active = 0; }
-      else if(seat.picks.length<3){ seat.picks.push(c.id); }
-      renderSeats(); renderCharGrid(); updateStart();
-    };
-    grid.appendChild(d);
-  });
-}
-
-function updateStart(){
-  const ok = setup.playerCount>0 && setup.seats.every(s=>s.picks.length===3);
-  $("#startBtn").disabled = !ok;
-}
-
-$("#resetSetup").onclick = ()=>{ setup={playerCount:0,seats:[],activeSeat:0}; $("#pcLabel").textContent=""; $("#seats").innerHTML=""; $("#charGrid").innerHTML=""; updateStart(); };
-
-$("#startBtn").onclick = ()=>{
-  const players = setup.seats.map((s,pi)=>({ ...createPlayer({ name:s.name, color:PLAYER_COLORS[pi], charIds:s.picks, activeIdx:s.active||0 }) }));
-  S = newState(players);
+const draft = createDraft({ colors:PLAYER_COLORS, cardPath:ASSET.cards, onStart(teams){
+  S = newState(teams.map((t,pi)=> createPlayer({ name:`Player ${pi+1}`, color:PLAYER_COLORS[pi], ...t })));
   Rules.startTurn(S, ui);
   enterGame();
-};
+} });
 
 function enterGame(){
   $("#setup").classList.add("hidden");
@@ -528,7 +464,7 @@ $("#newGameBtn").onclick = ()=>{
   clearSave(); S=null; pending=null; undoStack.length = 0; spare.length = 0;
   $("#game").classList.add("hidden");
   $("#setup").classList.remove("hidden");
-  $("#resetSetup").click();
+  draft.reset();
 };
 
 /* ---- Zoom controls ---- */
