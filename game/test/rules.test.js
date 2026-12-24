@@ -22,9 +22,9 @@ test("typeOf uses the rulebook's names", () => {
   for (const r of Rules.ROSTER) assert.equal(Rules.typeOf(r.id), want[r.id], r.id);
   assert.equal(Rules.ROSTER.length, 10);
 });
-test("roster HP matches the rulebook", () => {
+test("roster HP matches the printed cards", () => {
   const hp = Object.fromEntries(Rules.ROSTER.map(r => [r.id, r.hp]));
-  assert.deepEqual(hp, { archer:20, ballista:20, knight:30, samurai:25, cleric:15, necromancer:20, berserker:30, titan:35, gambler:25, tactician:20 });
+  assert.deepEqual(hp, { archer:20, ballista:20, knight:25, samurai:25, cleric:15, necromancer:15, berserker:30, titan:30, gambler:25, tactician:25 });
 });
 test("deck has one copy of every card", () => {
   assert.equal(Rules.buildDeck().length, Rules.CARD_POOL.length);
@@ -54,7 +54,7 @@ test("bonuses add to a 0-damage attack: 0 with +2 deals 2", () => {
   const a = pl(none,"7,0"); a.nextAttackBonus = 2;
   assert.equal(CD(a, pl(none,"7,0"), { base:0, kind:"basic" }), 2);
 });
-test("All or Nothing on 1-3 picks up a +1 damage space", () => {
+test("All or Nothing on an even roll picks up a +1 damage space", () => {
   const S = game(["gambler","cleric","titan"],["archer","knight","berserker"]); const [p,d] = S.players; p.pos = "1,4";
   Rules.attackFlow(S, 0, stubUi({ rolls:[2] })); assert.equal(d.maxHp - d.hp, 1);
 });
@@ -79,8 +79,8 @@ test("Unyielding Fury needs an active Brute in Hot Spring", () => {
 });
 test("healing stops at starting HP; +1 only for an active Mage in Hot Spring", () => {
   const p = Rules.createPlayer({ name:"P", color:"#fff", charIds:["cleric","knight","titan"], activeIdx:0 });
-  p.hp = 70; p.pos = "0,5"; assert.equal(Rules.heal(p, 2), 3); assert.equal(p.hp, 73);
-  p.activeIdx = 1; p.hp = 79; assert.equal(Rules.heal(p, 5), 1); assert.equal(p.hp, 80);
+  p.hp = 60; p.pos = "0,5"; assert.equal(Rules.heal(p, 2), 3); assert.equal(p.hp, 63);
+  p.activeIdx = 1; p.hp = 69; assert.equal(Rules.heal(p, 5), 1); assert.equal(p.hp, 70);
 });
 test("Forager's Resilience needs an active Close Range in Forest", () => {
   const p = Rules.createPlayer({ name:"P", color:"#fff", charIds:["knight","samurai","titan"], activeIdx:0 });
@@ -94,7 +94,7 @@ test("Strategic Reserve counts distinct types, not ids", () => {
 
 test("createPlayer pools HP on the player", () => {
   const p = Rules.createPlayer({ name:"P", color:"#fff", charIds:["knight","cleric","titan"], activeIdx:1 });
-  assert.equal(p.hp, 80); assert.equal(p.maxHp, 80); assert.equal(Rules.activeChar(p).id, "cleric"); assert.equal(Rules.activeType(p), "Mage");
+  assert.equal(p.hp, 70); assert.equal(p.maxHp, 70); assert.equal(Rules.activeChar(p).id, "cleric"); assert.equal(Rules.activeType(p), "Mage");
   assert.equal(p.pos, Rules.START_SPACE); assert.equal(p.energy, 0); assert.deepEqual(p.hand, []); assert.deepEqual(p.effects, []);
   assert.equal("curHp" in p.chars[0], false); assert.equal("alive" in p.chars[0], false);
 });
@@ -313,28 +313,28 @@ test("attack cost: Arcane Efficiency, a card discount and the space all cut it, 
   assert.equal(Rules.attackCost(p, 1, null, false), 0); assert.equal(Rules.attackCost(p, 2, null, false), 1); assert.equal(Rules.attackCost(p, 2, null, true), 0);
 });
 test("splash hits other opponents in the target's realm only", () => {
-  const S = game(["archer","cleric","titan"],["knight","gambler","berserker"],{ more:[["samurai","ballista","tactician"],["cleric","knight","titan"]] });
-  const [p,t,same,far] = S.players; p.energy = 4; t.pos = "10,1"; same.pos = "12,3"; far.pos = "4,14";
-  const [a,b,c] = [t.hp,same.hp,far.hp]; Rules.attackFlow(S, 2, stubUi({ picks:[1] }));
-  assert.deepEqual([a-t.hp, b-same.hp, c-far.hp], [4,2,0]);
+  const S = game(["ballista","cleric","titan"],["knight","gambler","berserker"],{ more:[["samurai","archer","tactician"],["cleric","knight","titan"]] });
+  const [p,t,same,far] = S.players; p.energy = 3; t.pos = "10,1"; same.pos = "12,3"; far.pos = "4,14";
+  const [a,b,c] = [t.hp,same.hp,far.hp]; Rules.attackFlow(S, 1, stubUi({ picks:[1] }));
+  assert.deepEqual([a-t.hp, b-same.hp, c-far.hp], [3,3,0]);
 });
 test("a target in a corridor brings no splash", () => {
-  const S = game(["archer","cleric","titan"],["knight","gambler","berserker"],{ more:[["samurai","ballista","tactician"]] });
-  const [p,t,o] = S.players; p.energy = 4; const h = o.hp; Rules.attackFlow(S, 2, stubUi({ picks:[1] })); assert.equal(o.hp, h); assert.equal(t.maxHp - t.hp, 4);
+  const S = game(["ballista","cleric","titan"],["knight","gambler","berserker"],{ more:[["samurai","archer","tactician"]] });
+  const [p,t,o] = S.players; p.energy = 3; const h = o.hp; Rules.attackFlow(S, 1, stubUi({ picks:[1] })); assert.equal(o.hp, h); assert.equal(t.maxHp - t.hp, 3);
 });
 test("Piercing Spear in Mountain gives +1 to every target", () => {
   const S = game(["ballista","cleric","titan"],["knight","gambler","berserker"],{ more:[["samurai","archer","tactician"]] });
   const [p,t,o] = S.players; p.energy = 3; p.pos = "10,1"; t.pos = "11,2"; o.pos = "12,3"; const [a,b] = [t.hp,o.hp];
   Rules.attackFlow(S, 1, stubUi({ picks:[1] })); assert.deepEqual([a-t.hp, b-o.hp], [4,4]);
 });
-test("Spirit Drain hits your realm and heals per opponent hit", () => {
+test("Spirit Drain hits every opponent, in any realm, and heals per opponent hit", () => {
   const S = game(["necromancer","knight","titan"],["archer","gambler","berserker"],{ more:[["samurai","ballista","tactician"],["cleric","knight","titan"]] });
   const [p,a,b,far] = S.players; p.energy = 4; p.hp = 50; p.pos = "10,1"; a.pos = "11,2"; b.pos = "12,3"; far.pos = "7,0"; const h = far.hp;
-  Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.hp, 54); assert.equal(far.hp, h);
+  Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.hp, 56); assert.equal(h - far.hp, 2);
 });
-test("Spirit Drain from a corridor hits nobody and doesn't crash", () => {
+test("Spirit Drain works from a corridor", () => {
   const S = game(["necromancer","knight","titan"],["archer","gambler","berserker"]); const p = S.players[0]; p.energy = 4; p.hp = 50;
-  assert.equal(Rules.attackFlow(S, 1, stubUi({})), "done"); assert.equal(p.hp, 50);
+  assert.equal(Rules.attackFlow(S, 1, stubUi({})), "done"); assert.equal(p.hp, 52);
 });
 test("Landmine hits only opponents within 4 spaces", () => {
   const S = game(["tactician","knight","titan"],["archer","gambler","berserker"],{ more:[["samurai","ballista","cleric"]] });
@@ -353,13 +353,13 @@ test("Molten Power turns an attack's healing into damage", () => {
   assert.equal(Rules.moltenDamage(5), 7); assert.equal(Rules.moltenDamage(2), 3);
   const S = game(["cleric","knight","titan"],["archer","gambler","berserker"]); const [p,d] = S.players;
   p.energy = 3; p.hp = 50; p.pos = "4,14"; const h = d.hp; Rules.attackFlow(S, 1, stubUi({}));
-  assert.equal(p.hp, 50); assert.equal(h - d.hp, 5);
+  assert.equal(p.hp, 50); assert.equal(h - d.hp, 6);
 });
 test("Potion Blast asks for a target only under Molten Power", () => {
   const S = game(["cleric","knight","titan"],["archer","gambler","berserker"]); const [p,d] = S.players;
-  p.energy = 4; p.hp = 50; Rules.attackFlow(S, 2, stubUi({})); assert.equal(p.hp, 56);
+  p.energy = 4; p.hp = 50; Rules.attackFlow(S, 2, stubUi({})); assert.equal(p.hp, 58);
   S.phase = "Main"; p.energy = 4; p.pos = "4,14"; const h = d.hp; Rules.attackFlow(S, 2, stubUi({}));
-  assert.equal(h - d.hp, 9); assert.equal(p.hp, 56);
+  assert.equal(h - d.hp, 12); assert.equal(p.hp, 58);
 });
 test("Molten Power converts a whole attack's healing in one go", () => {
   const S = game(["necromancer","knight","titan"],["archer","gambler","berserker"],{ more:[["samurai","ballista","tactician"]] }); const [p,a,b] = S.players;
@@ -393,9 +393,9 @@ test("Chaos Swap trades places with no landing, and resets the double-event spac
   p.energy = 2; p.pos = "15,5"; p.doubleUsedAt = "15,5"; d.pos = "14,6"; const h = p.hp; Rules.attackFlow(S, 1, stubUi({}));
   assert.equal(p.pos, "14,6"); assert.equal(d.pos, "15,5"); assert.equal(p.hp, h); assert.equal(p.doubleUsedAt, null);
 });
-test("Tracking Radar adds 3 if the target moved on their last turn", () => {
+test("Tracking Radar adds 4 if the target moved on their last turn", () => {
   const S = game(["ballista","knight","cleric"],["samurai","gambler","berserker"]); const [p,d] = S.players;
-  p.energy = 4; d.movedThisTurn = true; Rules.attackFlow(S, 2, stubUi({})); assert.equal(d.maxHp - d.hp, 8);
+  p.energy = 4; d.movedThisTurn = true; Rules.attackFlow(S, 2, stubUi({})); assert.equal(d.maxHp - d.hp, 9);
 });
 test("Sacrificial Rampage costs half your team HP, rounded down", () => {
   const S = game(["berserker","knight","cleric"],["samurai","gambler","titan"]); const [p] = S.players;
@@ -460,7 +460,7 @@ test("Unyielding Strength covers one attack, and only while a Brute is active", 
 });
 test("Unyielding Strength is spent by the attack it blocks", () => {
   const S = brute(), [p,a] = S.players; card(S, "Unyielding Strength"); S.current = 1; S.phase = "Main"; p.pos = a.pos = "7,0"; a.energy = 2;
-  Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.maxHp - p.hp, 2); assert.deepEqual(p.effects, []);
+  Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.maxHp - p.hp, 1); assert.deepEqual(p.effects, []);
 });
 test("lasting effects end at the start of the owner's next turn", () => {
   const S = brute(), p = S.players[0]; card(S, "Unyielding Strength"); Rules.startTurn(S, stubUi({}));
@@ -528,7 +528,7 @@ test("cancelling the Relentless Assault target still hits an opponent", () => {
 test("cancelling the Molten Power target still hits an opponent", () => {
   const S = game(["cleric","knight","titan"],["archer","gambler","berserker"],{ more:[["samurai","ballista","tactician"]] });
   const [p,a] = S.players; p.energy = 4; p.pos = "4,14"; const x = a.hp;
-  Rules.attackFlow(S, 2, stubUi({ picks:[null] })); assert.equal(x - a.hp, 9);
+  Rules.attackFlow(S, 2, stubUi({ picks:[null] })); assert.equal(x - a.hp, 12);
 });
 test("Recovery Surge heals 5 and stops the next move", () => {
   const S = brute(), p = S.players[0]; p.hp = 50; card(S, "Recovery Surge"); assert.equal(p.hp, 55); assert.equal(p.noMoveNext, true);
@@ -579,7 +579,7 @@ test("Blade Dance gives a free attack after an elimination", () => {
   card(S, "Blade Dance"); d.hp = 2; p.pos = d.pos = "7,0"; Rules.attackFlow(S, 0, stubUi({ picks:[1] }));
   assert.equal(d.hp, 0); assert.equal(p.bonusAttack, true); assert.equal(Rules.allowed(S).attack, true);
   const o = S.players[2], h = o.hp; o.pos = "7,0"; p.energy = 0;
-  assert.equal(Rules.attackFlow(S, 2, stubUi({})), "done"); assert.equal(h - o.hp, 7); assert.equal(p.bonusAttack, false); assert.equal(Rules.allowed(S).attack, false);
+  assert.equal(Rules.attackFlow(S, 2, stubUi({})), "done"); assert.equal(h - o.hp, 8); assert.equal(p.bonusAttack, false); assert.equal(Rules.allowed(S).attack, false);
 });
 test("state survives a save and reload mid-turn", () => {
   const S = brute(); S.phase = "Main"; card(S, "Unyielding Strength");
@@ -650,11 +650,11 @@ test("Titanic Slam: an ultimate also deals 2 to every opponent", () => {
 });
 test("Lifeblood Ritual adds 1 to a healing skill", () => {
   const S = game(["cleric","knight","titan"],["archer","gambler","berserker"]); const p = S.players[0];
-  p.hp = p.maxHp - 10; p.energy = 3; card(S, "Lifeblood Ritual"); Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.hp, p.maxHp - 7);
+  p.hp = p.maxHp - 10; p.energy = 3; card(S, "Lifeblood Ritual"); Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.hp, p.maxHp - 6);
 });
 test("Warrior's Reclamation gives 1 energy per 4 damage dealt", () => {
   const S = game(["knight","samurai","cleric"],["archer","gambler","berserker"]); const p = S.players[0];
-  p.supports = ["Warrior's Reclamation"]; p.energy = 3; Rules.attackFlow(S, 2, stubUi({})); assert.equal(p.energy, 1); assert.equal(p.reclaimDamage, 3);
+  p.supports = ["Warrior's Reclamation"]; p.energy = 2; Rules.attackFlow(S, 1, stubUi({})); assert.equal(p.energy, 1); assert.equal(p.reclaimDamage, 1);
 });
 test("Alchemist's Exchange: basic attacks deal no damage and give half as energy", () => {
   const S = game(["knight","samurai","cleric"],["archer","gambler","berserker"]); const [p,d] = S.players;
@@ -781,4 +781,46 @@ test("Steady Aim (Archer) makes the next attack cost 1 less if you haven't moved
 
 test("space centres sit on the 3216px board grid", () => {
   assert.deepEqual([Rules.spaceXY(0,0).x, Math.round(Rules.spaceXY(15,15).y)], [250, 2968]);
+});
+
+/* ---- Printed character cards (Cards/*.png) ---- */
+test("attack names and costs match the printed cards", () => {
+  const cards = { archer:["Simple Arrow 0","Heavy Arrow 2","Exploding Arrow 3"], ballista:["Bolt Launcher 0","Piercing Spear 3","Tracking Radar 4"],
+    knight:["Thrusting Sword 0","Heavy Blow 2","Excalibur Strike 3"], samurai:["Quick Slash 0","Shadow Step 2","Warrior's Stand 4"],
+    cleric:["Water Ball 0","Misty Fog 2","Potion Blast 4"], necromancer:["Spirit Orb 0","Spirit Drain 4","Dark Resurrection 5"],
+    berserker:["Stone Throw 0","Shrug it Off 2","Sacrificial Rampage 5"], titan:["Battle Cry 0","Shroomed-UP 2","Apocalyptic Slam X"],
+    gambler:["All or Nothing 0","Game of Dice X","Fate's Hand 4"], tactician:["Reinforcement Order 0","Chaos Swap 2","Landmine 3"] };
+  assert.deepEqual(Object.fromEntries(Rules.ROSTER.map(r => [r.id, r.attacks.map(a => `${a.name} ${a.costOf ? "X" : a.cost}`)])), cards);
+});
+// One attack from a corridor, so no realm effect applies. Returns damage dealt to the target and to a far opponent, and the attacker's HP change.
+const cardHit = (id, atk, { roll=1, energy=5, moved=false }={}) => {
+  const fill = ["knight","samurai","cleric"].filter(x => x!==id).slice(0,2);
+  const S = game([id, ...fill],["archer","gambler","berserker"],{ more:[["samurai","ballista","tactician"]] }); const [p,t,o] = S.players;
+  p.pos = t.pos = "7,0"; o.pos = "10,1"; p.energy = energy; p.hp = 41; t.movedThisTurn = moved; const [x,y] = [t.hp,o.hp];
+  assert.equal(Rules.attackFlow(S, atk, stubUi({ picks:[1], rolls:[roll] })), "done"); return [x-t.hp, y-o.hp, p.hp-41];
+};
+test("attack effects match the printed cards", () => {
+  assert.deepEqual(cardHit("archer", 1), [3,1,0]);
+  assert.deepEqual(cardHit("archer", 2), [4,2,0]);
+  assert.deepEqual(cardHit("ballista", 2), [5,0,0]);
+  assert.deepEqual(cardHit("ballista", 2, { moved:true }), [9,0,0]);
+  assert.deepEqual(cardHit("knight", 2), [8,0,0]);
+  assert.deepEqual(cardHit("samurai", 2), [8,0,0]);
+  assert.deepEqual(cardHit("cleric", 1), [2,0,3]);
+  assert.deepEqual(cardHit("cleric", 2), [0,0,8]);
+  assert.deepEqual(cardHit("necromancer", 1), [2,2,4]);
+  assert.deepEqual(cardHit("necromancer", 2), [5,0,5]);
+  assert.deepEqual(cardHit("berserker", 1), [4,0,-1]);
+  assert.deepEqual(cardHit("berserker", 2), [20,0,-20]);
+  assert.deepEqual(cardHit("titan", 1), [6,0,-2]);
+  assert.deepEqual(cardHit("titan", 2, { energy:2 }), [6,0,-2]);
+});
+test("the Gambler's rolls match the printed card", () => {
+  assert.deepEqual([1,2,3,4,5,6].map(roll => cardHit("gambler", 0, { roll })[0]), [1,0,1,0,1,0]);
+  assert.deepEqual([1,2,3,4,5,6].map(roll => cardHit("gambler", 1, { roll })[0]), [1,2,3,4,5,6]);
+  assert.deepEqual([1,2,3,4,5,6].map(roll => cardHit("gambler", 2, { roll })[0]), [0,0,0,0,10,10]);
+});
+test("Eagle's View adds 1 to both parts of Heavy Arrow", () => {
+  const S = game(["archer","knight","cleric"],["samurai","gambler","berserker"],{ more:[["titan","ballista","tactician"]] }); const [p,t,o] = S.players;
+  p.pos = "10,1"; p.energy = 2; Rules.attackFlow(S, 1, stubUi({ picks:[1] })); assert.deepEqual([t.maxHp-t.hp, o.maxHp-o.hp], [4,2]);
 });
