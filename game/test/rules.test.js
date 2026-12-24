@@ -784,6 +784,12 @@ test("space centres sit on the 3216px board grid", () => {
 });
 
 /* ---- Printed character cards (Cards/*.png) ---- */
+test("Warrior's Stand stops the Samurai's own move; Shadow Step stops the target", () => {
+  const S = game(["samurai","knight","cleric"],["archer","gambler","berserker"]); const [p,d] = S.players; p.energy = 4;
+  Rules.attackFlow(S, 2, stubUi({})); assert.deepEqual([p.noMoveNext, !!d.noMoveNext], [true, false]);
+  const T = game(["samurai","knight","cleric"],["archer","gambler","berserker"]); const [q,e] = T.players; q.energy = 2;
+  Rules.attackFlow(T, 1, stubUi({})); assert.deepEqual([!!q.noMoveNext, e.noMoveNext], [false, true]);
+});
 test("attack names and costs match the printed cards", () => {
   const cards = { archer:["Simple Arrow 0","Heavy Arrow 2","Exploding Arrow 3"], ballista:["Bolt Launcher 0","Piercing Spear 3","Tracking Radar 4"],
     knight:["Thrusting Sword 0","Heavy Blow 2","Excalibur Strike 3"], samurai:["Quick Slash 0","Shadow Step 2","Warrior's Stand 4"],

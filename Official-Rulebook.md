@@ -221,7 +221,7 @@ Each character has a **Basic**, **Skill** and **Ultimate** attack. The cost is i
 |---|---|---|
 | Quick Slash | 0 | Deal 2 damage. |
 | Shadow Step | 2 | Deal 4 damage. The target cannot move on their next turn. |
-| Warrior's Stand | 4 | Deal 8 damage. The target cannot move on their next turn. |
+| Warrior's Stand | 4 | Deal 8 damage. You cannot move on your next turn. |
 
 ### Mage
 
@@ -426,3 +426,4 @@ Each question lists the answer this draft currently uses.
 | Q34 | Each corridor has 4 spaces. The white space with the `+1` and `−1` arrows is a corridor space, and the lane is chosen when you move off it. |
 | Q35 | Restless Charge's restriction lasts until the start of your next turn, even if you don't attack. |
 | Q36 | Distraction: the opponent chooses which card to discard. |
+| Q37 | Warrior's Stand stops the Samurai's own next move. Shadow Step is the attack that stops the target. |

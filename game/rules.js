@@ -21,7 +21,7 @@ const ROSTER = [
   { id:"samurai", name:"Samurai", hp:25, img:"Samurai.png", attacks:[
     {name:"Quick Slash", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
     {name:"Shadow Step", cost:2, note:"4 dmg + stop target move", target:"enemy", resolve:a=>{ a.hit(4); a.noMove(a.target); }},
-    {name:"Warrior's Stand", cost:4, note:"8 dmg + stop target move", target:"enemy", resolve:a=>{ a.hit(8); a.noMove(a.target); }},
+    {name:"Warrior's Stand", cost:4, note:"8 dmg, you can't move next turn", target:"enemy", resolve:a=>{ a.hit(8); a.noMove(a.player); }},
   ]},
   { id:"cleric", name:"Cleric", hp:15, img:"Cleric.png", attacks:[
     {name:"Water Ball", cost:0, note:"2 dmg", target:"enemy", resolve:a=>a.hit(2)},
